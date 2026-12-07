@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from src.ai_gemini import GeminiSummaryProvider, MODEL
-from src.ai_openai import ProviderError
+from src.ai_openai import ProviderError, ProviderUnavailable
 from src.ai_restricted_policy import POLICY_VERSION, PROFILE_NAME
 from src.app import create_app
 from tests.test_ai_openai import EVIDENCE, OUTPUT
@@ -46,11 +46,12 @@ def test_gemini_uses_fixed_host_header_key_bounded_schema_and_no_tools(client):
     assert "tools" not in payload
 
 
-@pytest.mark.parametrize("status", [301, 401, 429, 500])
+@pytest.mark.parametrize("status", [301, 401, 429, 500, 503])
 def test_gemini_errors_have_no_retry_paid_fallback_or_private_body(client, status, caplog):
     client.post.return_value = reply({"error": "private response"}, status=status)
-    with pytest.raises(ProviderError, match="^gemini_http_error$"):
+    with pytest.raises(ProviderError, match="^gemini_http_error$") as failure:
         run(client)
+    assert isinstance(failure.value, ProviderUnavailable) == (status == 503)
     client.post.assert_awaited_once()
     assert f"reason=gemini_http_error http_status={status}" in caplog.text
     assert "private response" not in caplog.text

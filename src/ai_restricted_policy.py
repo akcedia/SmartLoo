@@ -174,10 +174,13 @@ def _render(facts):
             "categories": categories, "recommendation": recommendation}
 
 
-def expected_candidate(evidence):
-    """Controlled candidate for a fixture/demo, not an AI model implementation."""
+def summarize_known_observations(evidence):
+    """Render the supported facts as a rule-based summary."""
     value = _render(evidence_facts(evidence))
     return {**value, "pros": value["pros"][:3], "cons": value["cons"][:3]}
+
+
+expected_candidate = summarize_known_observations
 
 
 async def restricted_input_check(text):

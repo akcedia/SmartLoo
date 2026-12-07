@@ -3,7 +3,9 @@ import asyncio
 import json
 import logging
 
-from src.ai_openai import SYSTEM_INSTRUCTIONS, ProviderError, build_summary_request, summary_schema
+from src.ai_openai import (
+    SYSTEM_INSTRUCTIONS, ProviderError, ProviderUnavailable, build_summary_request, summary_schema,
+)
 from src.ai_output import validate_summary_schema
 from src.ai_recommendations import (
     REASON_INSTRUCTIONS, parse_recommendation_reasons,
@@ -19,7 +21,7 @@ def _provider_error(code, *, status=None):
     # Google's response body and transport exception text are kept out of logs.
     LOG.warning("gemini_provider_failed reason=%s http_status=%s",
                 code, status if type(status) is int else "none")
-    return ProviderError(code)
+    return ProviderUnavailable(code) if status == 503 else ProviderError(code)
 
 
 class _GeminiStructuredProvider:

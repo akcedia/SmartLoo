@@ -86,12 +86,16 @@ it("translates the recommendation fallback without requesting locations again", 
   expect(fetchImpl).toHaveBeenCalledTimes(1);
 });
 
-it("localises the summary interface while identifying the Turkish model output", async () => {
+it.each([
+  [undefined, "AI review summary", "AI-generated summary"],
+  ["rules", "Review summary", "Gemini unavailable · Rule-based summary"],
+])("localises the review summary from %s", async (source, label, attribution) => {
   const fetchImpl = vi.fn(async () => Response.json({
     summary: "Temizdi.",
     pros: ["Temiz"],
     based_on_reviews: 3,
     recommendation: "recommended",
+    summary_source: source,
   }));
   await act(async () => root.render(
     <I18nProvider initialLang="en">
@@ -101,7 +105,8 @@ it("localises the summary interface while identifying the Turkish model output",
     </I18nProvider>,
   ));
 
-  expect(host.querySelector("section").getAttribute("aria-label")).toBe("AI review summary");
+  expect(host.querySelector("section").getAttribute("aria-label")).toBe(label);
+  expect(host.textContent).toContain(attribution);
   expect(host.textContent).toContain("Recommended");
   expect(host.textContent).toContain("Based on 3 reviews");
   expect(host.querySelector('p[lang="tr"]').textContent).toBe("Temizdi.");

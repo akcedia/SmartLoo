@@ -7,6 +7,7 @@ from dataclasses import replace
 from unittest.mock import AsyncMock
 from tests.ai_test_ports import sequential_publication
 
+from src.ai_openai import ProviderUnavailable
 from src.ai_summary_service import (
     INSUFFICIENT, TTL_SECONDS, RedisSummaryCache, ReviewSnapshot, SummaryService,
 )
@@ -50,6 +51,19 @@ class SummaryServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(first, second)
         self.assertEqual(first["based_on_reviews"], 3)
         self.assertEqual(self.provider.await_count, 1)
+        self.assertEqual(self.cache.writes, 1)
+
+    async def test_provider_unavailable_uses_validated_rules_without_caching_them(self):
+        local_candidate = {"summary": "Temiz, ancak sabun eksik."}
+        self.service.unavailable_summary = lambda _: local_candidate
+        self.provider.side_effect = [ProviderUnavailable("gemini_http_error"), self.provider.return_value]
+        first = await self.service.summarize("A")
+        self.validator.assert_awaited_once()
+        self.assertEqual(first["summary_source"], "rules")
+        self.assertEqual(first["based_on_reviews"], 3)
+        self.assertEqual(self.cache.writes, 0)
+        second = await self.service.summarize("A")
+        self.assertNotIn("summary_source", second)
         self.assertEqual(self.cache.writes, 1)
 
     async def test_M02_M17_zero_or_two_reviews_never_calls_provider(self):

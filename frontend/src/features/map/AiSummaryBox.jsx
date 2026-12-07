@@ -82,10 +82,11 @@ export default function AiSummaryBox({ toiletId, refreshKey = 0 }) {
   const pros = Array.isArray(summaryData?.pros) ? summaryData.pros.slice(0, 3) : [];
   const cons = Array.isArray(summaryData?.cons) ? summaryData.cons.slice(0, 3) : [];
   const generatedLabel = formatGeneratedAt(summaryData?.generated_at, locale);
+  const isRuleBased = !loading && !errorMessage && !isFallback && summaryData.summary_source === "rules";
 
   return (
     <section
-      aria-label={t("Yapay zeka yorum özeti")}
+      aria-label={t(isRuleBased ? "Yorum Özeti" : "Yapay zeka yorum özeti")}
       style={{
         marginTop: "14px",
         padding: "10px 12px",
@@ -104,7 +105,7 @@ export default function AiSummaryBox({ toiletId, refreshKey = 0 }) {
         }}
       >
         <strong style={{ fontSize: "13px", color: "var(--sl-text)" }}>
-          {t("Yapay Zeka Özeti")}
+          {t(isRuleBased ? "Yorum Özeti" : "Yapay Zeka Özeti")}
         </strong>
         {!loading && !errorMessage && !isFallback && badge && (
           <span
@@ -192,7 +193,7 @@ export default function AiSummaryBox({ toiletId, refreshKey = 0 }) {
           )}
 
           <div style={{ fontSize: "11px", color: "var(--sl-text-muted)", marginTop: "6px" }}>
-            {t("Yapay zeka tarafından oluşturuldu")}
+            {t(isRuleBased ? "Gemini erişilemedi · Kurallara göre oluşturuldu" : "Yapay zeka tarafından oluşturuldu")}
             {summaryData.based_on_reviews != null ? ` · ${t("{n} yoruma dayalı", { n: summaryData.based_on_reviews })}` : ""}
             {generatedLabel ? ` · ${generatedLabel}` : ""}
           </div>
