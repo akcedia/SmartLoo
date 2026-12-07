@@ -79,13 +79,24 @@ def live(monkeypatch):
             conn.execute("DELETE FROM login_failures WHERE email=ANY(%s)", (emails,))
 
 
-def test_summary_http_cache_ttl_and_private_evidence(live):
+def test_summary_http_cache_ttl_and_private_evidence(live, monkeypatch):
     x = live
+    coordinator = x["app"].state.review_ai_coordinator
+    read_snapshot = coordinator.snapshot_for_summary
+    reads = []
+
+    async def observe_snapshot_read(toilet_id, *, limit=50):
+        reads.append(toilet_id)
+        return await read_snapshot(toilet_id, limit=limit)
+
+    monkeypatch.setattr(coordinator, "snapshot_for_summary", observe_snapshot_read)
     first = x["client"].get(x["path"])
     assert first.status_code == 200, first.text
+    assert reads == [x["facility"]]
     assert first.json()["based_on_reviews"] == 3
     assert first.json()["summary"]
     assert x["client"].get(x["path"]).json() == first.json()
+    assert reads == [x["facility"], x["facility"]]
     assert x["provider"].calls == 1
     keys = list(x["cache"].scan_iter(match=f'*{x["facility"]}*'))
     assert len(keys) == 1 and 21580 <= x["cache"].ttl(keys[0]) <= 21600

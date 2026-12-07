@@ -93,7 +93,7 @@ class SummaryService:
             [toilet_id, revision, "tr", self.policy_version], separators=(",", ":")
         )
 
-    async def summarize(self, toilet_id):
+    async def summarize(self, toilet_id, *, initial_snapshot=None):
         latest = None
         phase = "review_snapshot"
         correlation_id = str(uuid4())
@@ -105,7 +105,9 @@ class SummaryService:
 
         async def current():
             nonlocal latest
-            latest = await self.repository.snapshot(toilet_id)
+            latest = initial_snapshot
+            if latest is None:
+                latest = await self.repository.snapshot(toilet_id)
             if not latest.consistent:
                 raise ValueError("snapshot_not_consistent")
             return latest

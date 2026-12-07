@@ -126,7 +126,8 @@ class CoordinatedReviewRepository:
     def __init__(self, coordinator):
         self.coordinator = coordinator
 
-    def _adapt(self, snapshot, toilet_id):
+    @staticmethod
+    def adapt_snapshot(snapshot, toilet_id):
         if not isinstance(snapshot, SummarySnapshot):
             raise ValueError("invalid_coordinator_snapshot")
         payload = {"protocol_version": 1, **asdict(snapshot)}
@@ -135,7 +136,7 @@ class CoordinatedReviewRepository:
 
     async def snapshot(self, toilet_id):
         snapshot = await self.coordinator.snapshot_for_summary(toilet_id, limit=50)
-        return self._adapt(snapshot, toilet_id)
+        return self.adapt_snapshot(snapshot, toilet_id)
 
     async def publish_current(self, toilet_id, expected_revision, publish):
         try:
@@ -147,7 +148,7 @@ class CoordinatedReviewRepository:
         decision = await self.coordinator.publish_summary_if_current(toilet_id, version, publish)
         if not isinstance(decision, SummaryPublication):
             raise ValueError("invalid_coordinator_publication")
-        snapshot = self._adapt(decision.snapshot, toilet_id)
+        snapshot = self.adapt_snapshot(decision.snapshot, toilet_id)
         if decision.status == "published":
             if not snapshot.consistent or snapshot.revision != expected_revision or not isinstance(decision.value, dict):
                 raise ValueError("invalid_published_snapshot")

@@ -5,6 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Request, Query
 from starlette.concurrency import run_in_threadpool
 from src.ai_recommendations import select_candidates, recommend, validate_recommendation_reason
+from src.ai_review_adapter import CoordinatedReviewRepository
 from src.ai_summary_service import INSUFFICIENT
 
 router = APIRouter(prefix="/api/v1")
@@ -76,7 +77,11 @@ async def read_summary(key, app):
                             else "AI özeti şu anda kullanılamıyor."),
                 "review_count": snapshot.review_count,
                 "average_cleanliness": snapshot.average_cleanliness}
-    result = await service.summarize(key)
+    # Reuse the guarded read above. Publication still rechecks the revision under
+    # the writer lock before returning a cached or newly generated summary.
+    result = await service.summarize(
+        key, initial_snapshot=CoordinatedReviewRepository.adapt_snapshot(snapshot, key)
+    )
     if result.get("summary") is None:
         result = {**result, "message": ("Özet için en az 3 uygun yorum gerekli."
                   if result.get("message") == INSUFFICIENT else "AI özeti şu anda kullanılamıyor.")}
