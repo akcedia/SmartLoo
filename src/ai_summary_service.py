@@ -14,6 +14,8 @@ from datetime import datetime, timezone
 from typing import Protocol
 from uuid import uuid4
 
+from src.ai_openai import ProviderUnavailable
+
 TTL_SECONDS = 6 * 60 * 60
 INSUFFICIENT = "Not enough reviews to generate a summary (minimum 3)."
 UNAVAILABLE = "Summary temporarily unavailable."
@@ -72,7 +74,8 @@ class RedisSummaryCache:
 
 class SummaryService:
     def __init__(self, repository, cache, provider, *, prepare_evidence,
-                 validate_output, policy_version, publish_current, timeout_seconds=10):
+                 validate_output, policy_version, publish_current, timeout_seconds=10,
+                 unavailable_summary=None):
         if not policy_version or not 0 < timeout_seconds <= 10:
             raise ValueError("A policy version and a budget of at most 10s are required")
         if not callable(publish_current):
@@ -85,6 +88,7 @@ class SummaryService:
         self.policy_version = policy_version
         self.timeout_seconds = timeout_seconds
         self.publish_current = publish_current
+        self.unavailable_summary = unavailable_summary
 
     def cache_key(self, toilet_id, revision):
         # JSON encodes components unambiguously; policy covers prompt/model,
@@ -176,7 +180,18 @@ class SummaryService:
                                          "generated_at": generated_at})
 
             phase = "call_provider"
-            candidate = await self.provider(deepcopy(evidence))
+            try:
+                candidate = await self.provider(deepcopy(evidence))
+            except ProviderUnavailable:
+                if self.unavailable_summary is None:
+                    raise
+                phase = "build_rule_based_summary"
+                candidate = self.unavailable_summary(deepcopy(evidence))
+                validated = await self.validate_output(candidate, evidence)
+                # Recheck the revision, but leave the model cache free to
+                # recover on a subsequent request.
+                return await finish({**validated, "based_on_reviews": len(evidence),
+                                     "summary_source": "rules"})
             phase = "validate_output"
             validated = await self.validate_output(candidate, evidence)
             result = {**validated, "based_on_reviews": len(evidence),

@@ -29,6 +29,10 @@ class ProviderError(RuntimeError):
     """Safe error code only; never raw transport/body/credential details."""
 
 
+class ProviderUnavailable(ProviderError):
+    """The provider returned HTTP 503."""
+
+
 def summary_schema():
     return {
         "type": "object", "additionalProperties": False,

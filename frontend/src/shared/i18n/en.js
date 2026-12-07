@@ -414,6 +414,8 @@ export default {
   "Mesafe: {n} m": "Distance: {n} m",
   "Yapay zeka yorum özeti": "AI review summary",
   "Yapay Zeka Özeti": "AI summary",
+  "Yorum Özeti": "Review summary",
+  "Gemini erişilemedi · Kurallara göre oluşturuldu": "Gemini unavailable · Rule-based summary",
   "Yapay zeka yorum özeti hazırlanıyor...": "Preparing the AI review summary…",
   "Özeti Yenile": "Retry summary",
   "Öne Çıkan Artılar": "Highlights",

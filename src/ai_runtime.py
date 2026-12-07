@@ -12,6 +12,7 @@ from src.ai_gemini import GeminiSummaryProvider, GeminiRecommendationProvider
 from src.ai_restricted_policy import (
     POLICY_VERSION, PROFILE_NAME, RESTRICTED_PROMPT_VERSION, restricted_preparer,
     restricted_summary_instructions, restricted_validator,
+    summarize_known_observations,
 )
 from src.ai_review_adapter import CoordinatedReviewRepository
 from src.ai_summary_service import RedisSummaryCache, SummaryService
@@ -58,7 +59,9 @@ async def ai_lifespan(app, *, provider=None, cache=None, profile=None, reason_pr
                 app.state.summary_service = SummaryService(repository, cache, provider,
                     prepare_evidence=restricted_preparer(), validate_output=restricted_validator(),
                     policy_version=f"{POLICY_VERSION}:author-redaction-v1:{identity}",
-                    publish_current=repository.publish_current)
+                    publish_current=repository.publish_current,
+                    unavailable_summary=(summarize_known_observations
+                                         if isinstance(provider, GeminiSummaryProvider) else None))
         if selected:
             app.state.recommendation_reason_provider = reason_provider
         try:

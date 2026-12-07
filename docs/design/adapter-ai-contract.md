@@ -348,7 +348,8 @@ Sağlayıcı çağrısı ve yanıtın alınması için toplam üst sınır 10 sa
 | Durum | Sağlayıcı çağrısı | Beklenen davranış |
 |---|---|---|
 | 3’ten az uygun yorum | Yapılmaz | HTTP 200; `summary: null`; yetersiz yorum mesajı |
-| Sağlayıcı hatası veya süre aşımı | Denenmiş olabilir | HTTP 200; `summary: null`; gerçek istatistikler |
+| Gemini HTTP 503 | Yapılmıştır | Yeterli güvenli kanıt varsa aynı doğrulama ve sürüm denetiminden geçen kurallı özet. `summary_source: "rules"` ile etiketlenir ve model önbelleğine yazılmaz. |
+| Diğer sağlayıcı hataları veya süre aşımı | Denenmiş olabilir | HTTP 200; `summary: null`; gerçek istatistikler |
 | Geçersiz JSON veya şema | Yapılmıştır | Hatalı çıktı gösterilmez; fallback |
 | Desteklenmeyen iddia veya kişisel veri sızıntısı | Yapılmıştır | Çıktı ve cache yazımı reddedilir; fallback |
 | Geçerli cache | Yapılmaz | Cache’teki geçerli sonuç döner |
