@@ -47,11 +47,14 @@ def test_gemini_uses_fixed_host_header_key_bounded_schema_and_no_tools(client):
 
 
 @pytest.mark.parametrize("status", [301, 401, 429, 500])
-def test_gemini_errors_have_no_retry_paid_fallback_or_private_body(client, status):
+def test_gemini_errors_have_no_retry_paid_fallback_or_private_body(client, status, caplog):
     client.post.return_value = reply({"error": "private response"}, status=status)
     with pytest.raises(ProviderError, match="^gemini_http_error$"):
         run(client)
     client.post.assert_awaited_once()
+    assert f"reason=gemini_http_error http_status={status}" in caplog.text
+    assert "private response" not in caplog.text
+    assert "synthetic-gemini-key" not in caplog.text
 
 
 @pytest.mark.parametrize("body", [
