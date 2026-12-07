@@ -101,7 +101,8 @@ def test_gemini_configuration_rejects_other_models_and_invalid_keys(client):
     client.post.assert_not_awaited()
 
 
-@pytest.mark.parametrize("profile", [PROFILE_NAME, "restricted-tr-evidence-v2", POLICY_VERSION])
+@pytest.mark.parametrize("profile", [PROFILE_NAME, "restricted-tr-evidence-v2",
+                                     "restricted-tr-evidence-v3", POLICY_VERSION])
 def test_runtime_selects_gemini_without_openai_and_separates_cache_identity(monkeypatch, profile):
     monkeypatch.setenv("SMARTLOO_AI_PROVIDER", "gemini")
     monkeypatch.setenv("SMARTLOO_AI_MODEL", MODEL)
