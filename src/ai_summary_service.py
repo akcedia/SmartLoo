@@ -95,6 +95,7 @@ class SummaryService:
 
     async def summarize(self, toilet_id):
         latest = None
+        phase = "review_snapshot"
         correlation_id = str(uuid4())
 
         def fallback(message=UNAVAILABLE):
@@ -110,15 +111,18 @@ class SummaryService:
             return latest
 
         async def pipeline():
+            nonlocal phase
             first = await current()
             revision = first.revision
             # Preparation handles PII and ordering BEFORE limiting to 50.
+            phase = "prepare_evidence"
             evidence = (await self.prepare_evidence(first))[:50]
             if len(evidence) < 3:
                 return fallback(INSUFFICIENT)
 
             async def finish(value, *, cache_key=None):
-                nonlocal latest
+                nonlocal latest, phase
+                phase = "publish_summary"
                 calls = 0
 
                 async def publish():
@@ -149,6 +153,7 @@ class SummaryService:
                 return decision.value
 
             key = self.cache_key(toilet_id, revision)
+            phase = "read_cache"
             cached = None
             try:
                 cached = await self.cache.get(key)
@@ -168,7 +173,9 @@ class SummaryService:
                     return await finish({**validated, "based_on_reviews": count,
                                          "generated_at": generated_at})
 
+            phase = "call_provider"
             candidate = await self.provider(deepcopy(evidence))
+            phase = "validate_output"
             validated = await self.validate_output(candidate, evidence)
             result = {**validated, "based_on_reviews": len(evidence),
                       "generated_at": datetime.now(timezone.utc).isoformat()}
@@ -178,8 +185,8 @@ class SummaryService:
             # Covers repository, cache, evidence preparation, provider and checks.
             return await asyncio.wait_for(pipeline(), timeout=self.timeout_seconds)
         except Exception as exc:
-            LOG.warning("ai_summary_failed correlation_id=%s error_type=%s",
-                        correlation_id, type(exc).__name__)
+            LOG.warning("ai_summary_failed correlation_id=%s error_type=%s phase=%s",
+                        correlation_id, type(exc).__name__, phase)
             if latest is None:
                 # Route owner must distinguish missing facility (404) from store
                 # failure (503); no invented statistics or success response.
