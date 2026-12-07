@@ -25,7 +25,7 @@ async def ai_lifespan(app, *, provider=None, cache=None, profile=None, reason_pr
     async with AsyncExitStack() as resources:
         if selected:
             # Previous config selectors still opt in to the current policy.
-            if selected not in (PROFILE_NAME, "restricted-tr-evidence-v2", POLICY_VERSION):
+            if selected not in (PROFILE_NAME, "restricted-tr-evidence-v2", "restricted-tr-evidence-v3", POLICY_VERSION):
                 raise ValueError("Unsupported AI profile")
             # This finite grammar is opt-in, never a general Turkish privacy claim.
             if provider is None:
