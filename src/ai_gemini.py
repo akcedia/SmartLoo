@@ -1,6 +1,7 @@
 """Bounded Gemini provider; shared evidence/schema validation, no SDK or retries."""
 import asyncio
 import json
+import logging
 
 from src.ai_openai import SYSTEM_INSTRUCTIONS, ProviderError, build_summary_request, summary_schema
 from src.ai_output import validate_summary_schema
@@ -10,6 +11,15 @@ from src.ai_recommendations import (
 )
 
 MODEL = "gemini-3.1-flash-lite"
+LOG = logging.getLogger(__name__)
+
+
+def _provider_error(code, *, status=None):
+    # Only call-site constants and the HTTP status are logged. In particular,
+    # Google's response body and transport exception text are kept out of logs.
+    LOG.warning("gemini_provider_failed reason=%s http_status=%s",
+                code, status if type(status) is int else "none")
+    return ProviderError(code)
 
 
 class _GeminiStructuredProvider:
@@ -37,35 +47,37 @@ class _GeminiStructuredProvider:
                 headers={"x-goog-api-key": self._api_key}, json=payload,
                 timeout=self.timeout_seconds, follow_redirects=False), timeout=self.timeout_seconds)
         except asyncio.TimeoutError:
-            raise ProviderError("gemini_timeout") from None
+            raise _provider_error("gemini_timeout") from None
         except Exception:
-            raise ProviderError("gemini_transport_error") from None
+            raise _provider_error("gemini_transport_error") from None
         try:
             if response.status_code != 200:
-                raise ProviderError("gemini_http_error")
+                raise _provider_error("gemini_http_error", status=response.status_code)
             if len(response.content) > 65536:
-                raise ProviderError("gemini_response_too_large")
+                raise _provider_error("gemini_response_too_large", status=200)
             body = response.json()
             if body.get("promptFeedback", {}).get("blockReason"):
-                raise ProviderError("gemini_blocked_response")
+                raise _provider_error("gemini_blocked_response", status=200)
             candidates = body["candidates"]
             if not isinstance(candidates, list) or len(candidates) != 1:
-                raise ProviderError("gemini_invalid_candidates")
+                raise _provider_error("gemini_invalid_candidates", status=200)
             candidate = candidates[0]
             if candidate["finishReason"] != "STOP":
-                raise ProviderError("gemini_incomplete_response")
+                reason = ("gemini_output_token_limit" if candidate["finishReason"] == "MAX_TOKENS"
+                          else "gemini_incomplete_response")
+                raise _provider_error(reason, status=200)
             content = candidate["content"]
             parts = content["parts"]
             if content.get("role") != "model" or not isinstance(parts, list) or not parts:
-                raise ProviderError("gemini_invalid_message")
+                raise _provider_error("gemini_invalid_message", status=200)
             if any(not isinstance(part, dict) or not set(part) <= {"text", "thoughtSignature"}
                    or not isinstance(part["text"], str) for part in parts):
-                raise ProviderError("gemini_non_text_response")
+                raise _provider_error("gemini_non_text_response", status=200)
             return "".join(part["text"] for part in parts)
         except ProviderError:
             raise
         except Exception:
-            raise ProviderError("gemini_invalid_output") from None
+            raise _provider_error("gemini_invalid_output", status=200) from None
 
 
 class GeminiSummaryProvider(_GeminiStructuredProvider):
@@ -76,7 +88,7 @@ class GeminiSummaryProvider(_GeminiStructuredProvider):
         try:
             return validate_summary_schema(text)
         except ValueError:
-            raise ProviderError("gemini_invalid_output") from None
+            raise _provider_error("gemini_invalid_output", status=200) from None
 
 
 class GeminiRecommendationProvider(_GeminiStructuredProvider):
@@ -93,4 +105,4 @@ class GeminiRecommendationProvider(_GeminiStructuredProvider):
         try:
             return parse_recommendation_reasons(text, payload)
         except ValueError:
-            raise ProviderError("gemini_invalid_output") from None
+            raise _provider_error("gemini_invalid_output", status=200) from None
